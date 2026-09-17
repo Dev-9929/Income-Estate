@@ -860,14 +860,8 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
           {(() => {
             const hasImages = Boolean(property.roiFrontImage || property.roiBackImage)
             return (
-              <div
-                className="pd2-roi-inner"
-                style={{
-                  gridTemplateColumns: hasImages ? '1fr 1fr' : '1fr',
-                  gap: hasImages ? '6rem' : '0',
-                }}
-              >
-                <div className="pd2-roi-left" style={{ maxWidth: hasImages ? 'none' : '100%' }}>
+              <div className={`pd2-roi-inner ${!hasImages ? 'pd2-roi-inner-single' : ''}`}>
+                <div className="pd2-roi-left">
                   <div className="pd2-tag-line">Key Advantages</div>
                   <h2 className="pd2-intro-heading pd2-highlights-heading">
                     Project Highlights

@@ -4033,7 +4033,7 @@ textarea.form-input {
     font-size: 0.72rem !important;
     flex-wrap: wrap !important;
     gap: 0.35rem 0.5rem !important;
-    margin-bottom: 1.5rem !important;
+    margin-bottom: 0 !important;
   }
 
   /* About Page Mobile Layout */
@@ -4111,10 +4111,47 @@ textarea.form-input {
     gap: 1.5rem !important;
   }
 
+  .trust-section {
+    padding: 2.5rem 1.25rem !important;
+    margin: 2.5rem 0 1.5rem 0 !important;
+    border-radius: 6px !important;
+  }
+
+  .trust-header {
+    margin-bottom: 2rem !important;
+    padding: 0 !important;
+  }
+
+  .trust-title {
+    font-size: 1.45rem !important;
+    line-height: 1.25 !important;
+    margin-bottom: 0.65rem !important;
+    letter-spacing: 0.01em !important;
+  }
+
+  .trust-subtitle {
+    font-size: 0.85rem !important;
+    line-height: 1.55 !important;
+  }
+
   .trust-grid {
     grid-template-columns: 1fr !important;
     padding: 0 !important;
-    gap: 1.5rem !important;
+    gap: 1.25rem !important;
+  }
+
+  .trust-card {
+    padding: 1.5rem 1.25rem !important;
+  }
+
+  .trust-card-title {
+    font-size: 0.92rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+
+  .trust-card-desc {
+    font-size: 0.82rem !important;
+    line-height: 1.55 !important;
   }
 
   /* Blogs Mobile Layout */
@@ -4295,6 +4332,7 @@ textarea.form-input {
   .catalog-grid {
     grid-template-columns: 1fr;
     gap: 1.5rem;
+    margin-top: 3rem;
   }
 
   .footer-bottom {
@@ -4952,7 +4990,7 @@ textarea.contact-form-input {
   position: relative;
   max-width: 900px;
   margin: 3rem auto 4rem auto;
-  padding: 0 1rem;
+  padding: 12px 1rem;
 }
 
 .steps-timeline-line {
@@ -5136,9 +5174,16 @@ textarea.contact-form-input {
 @media (max-width: 768px) {
   .steps-tabs-container {
     overflow-x: auto;
+    overflow-y: visible;
     justify-content: flex-start;
-    gap: 2rem;
-    padding-bottom: 1rem;
+    gap: 1.75rem;
+    padding: 12px 1rem 1rem 1rem !important;
+    margin: 1.5rem 0 2rem 0 !important;
+    scrollbar-width: none;
+  }
+
+  .steps-tabs-container::-webkit-scrollbar {
+    display: none;
   }
 
   .steps-timeline-line {
@@ -5147,6 +5192,46 @@ textarea.contact-form-input {
 
   .step-tab {
     flex-shrink: 0;
+  }
+
+  .step-panel-inner {
+    padding: 1.5rem 1.25rem !important;
+    gap: 1.5rem !important;
+    border-radius: 8px !important;
+  }
+
+  .step-panel-title {
+    font-size: 1.45rem !important;
+    line-height: 1.25 !important;
+    margin-bottom: 0.85rem !important;
+  }
+
+  .step-panel-desc {
+    font-size: 0.88rem !important;
+    line-height: 1.6 !important;
+    margin-bottom: 1.25rem !important;
+  }
+
+  .step-checklist {
+    grid-template-columns: 1fr !important;
+    gap: 0.75rem !important;
+  }
+
+  .step-checklist li {
+    font-size: 0.78rem !important;
+    letter-spacing: 0.01em !important;
+  }
+
+  .step-panel-visual {
+    height: 200px !important;
+  }
+
+  .founders-section {
+    margin-top: 0 !important;
+  }
+
+  .founders-title {
+    margin-bottom: 2rem !important;
   }
 }
 
@@ -9155,7 +9240,6 @@ main.container.section-padding {
   height: 100%;
   object-fit: cover;
   object-position: center 40%;
-  transform: scale(1.04);
 }
 
 .pd2-hero-bg::after {
@@ -10813,6 +10897,15 @@ main.container.section-padding {
   gap: 6rem;
 }
 
+.pd2-roi-inner.pd2-roi-inner-single {
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+.pd2-roi-inner.pd2-roi-inner-single .pd2-roi-left {
+  max-width: 100%;
+}
+
 .pd2-highlights-heading {
   font-family: var(--font-serif);
   font-size: clamp(2.2rem, 3.5vw, 3rem);
@@ -12274,8 +12367,14 @@ main.container.section-padding {
     border-right: none;
   }
 
-  /* Last fact spans full width if odd on mobile */
-  .pd2-fact:last-child {
+  /* Remove bottom border on the last row items */
+  .pd2-fact:last-child,
+  .pd2-fact:nth-last-child(2):nth-child(even) {
+    border-bottom: none;
+  }
+
+  /* Last fact spans full width ONLY if it is an odd single item on the last row */
+  .pd2-fact:last-child:nth-child(even) {
     grid-column: 1 / -1;
     border-right: none;
     border-bottom: none;
@@ -12493,7 +12592,7 @@ main.container.section-padding {
 
   .pd2-roi-inner {
     padding: 0 1.25rem;
-    gap: 2.5rem;
+    gap: 2.5rem !important;
     grid-template-columns: 1fr;
   }
 
