@@ -13,6 +13,7 @@ export function CalculatorModal({ isOpen = false, onClose }: CalculatorModalProp
   const [amountVal, setAmountVal] = useState(140)
   const [showToast, setShowToast] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [showContactFields, setShowContactFields] = useState(false)
   const [honeypot, setHoneypot] = useState('')
   const [formData, setFormData] = useState({
@@ -44,6 +45,7 @@ export function CalculatorModal({ isOpen = false, onClose }: CalculatorModalProp
     setActive(false)
     setShowContactFields(false)
     setIsSubmittedSuccess(false)
+    setSubmitError(null)
     if (onClose) onClose()
   }
 
@@ -56,14 +58,15 @@ export function CalculatorModal({ isOpen = false, onClose }: CalculatorModalProp
     }
 
     setIsSubmitting(true)
+    setSubmitError(null)
     try {
       const token = await executeRecaptchaToken('calculator_modal')
-      await fetch('/api/inquiries', {
+      const res = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: formData.name || 'Interested Investor',
-          email: formData.email || 'not-provided@income-estate.com',
+          fullName: formData.name,
+          email: formData.email,
           phone: formData.phone,
           budget: formatAmount(amountVal),
           message: `Calculated Yield: ${monthlyYieldText}/mo for ${formatAmount(amountVal)} investment.`,
@@ -72,17 +75,23 @@ export function CalculatorModal({ isOpen = false, onClose }: CalculatorModalProp
           recaptchaToken: token,
         }),
       })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error((data as { error?: string }).error || 'Failed to submit inquiry. Please try again.')
+      }
       setIsSubmittedSuccess(true)
-    } catch (err) {
-      console.warn('Calculator submission fallback:', err)
-    } finally {
-      setIsSubmitting(false)
       setShowToast(true)
       setTimeout(() => {
         setShowToast(false)
         setHoneypot('')
         setFormData({ name: '', phone: '', email: '' })
       }, 3000)
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to submit right now. Please try again.'
+      )
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -198,6 +207,22 @@ export function CalculatorModal({ isOpen = false, onClose }: CalculatorModalProp
                     }}
                   />
                   <input
+                    type="email"
+                    required
+                    placeholder="Email Address"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '0.75rem 0.9rem',
+                      borderRadius: '4px',
+                      border: '1px solid #222B28',
+                      backgroundColor: '#090D16',
+                      color: '#FFFFFF',
+                      fontSize: '0.88rem',
+                    }}
+                  />
+                  <input
                     type="tel"
                     required
                     placeholder="Phone Number"
@@ -214,6 +239,20 @@ export function CalculatorModal({ isOpen = false, onClose }: CalculatorModalProp
                     }}
                   />
                 </div>
+              )}
+
+              {submitError && (
+                <p
+                  role="alert"
+                  style={{
+                    marginTop: '1rem',
+                    color: '#fca5a5',
+                    fontSize: '0.84rem',
+                    textAlign: 'center',
+                  }}
+                >
+                  {submitError}
+                </p>
               )}
 
               <div style={{ marginTop: '1.5rem' }}>

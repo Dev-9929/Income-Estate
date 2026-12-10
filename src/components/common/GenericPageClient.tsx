@@ -6,6 +6,7 @@ import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 import { PreFooterCta } from '@/components/home/PreFooterCta'
 import { CalculatorModal } from '@/components/modals/CalculatorModal'
+import { sanitizeAndFormatHtml } from '@/lib/utils'
 
 interface GenericPageClientProps {
   title: string
@@ -41,7 +42,7 @@ export function GenericPageClient({ title, content }: GenericPageClientProps) {
               lineHeight: 1.8,
               fontSize: '1rem',
             }}
-            dangerouslySetInnerHTML={{ __html: content }}
+            dangerouslySetInnerHTML={{ __html: sanitizeAndFormatHtml(content) }}
           />
         ) : (
           <div style={{ padding: '3rem 0', textAlign: 'center', color: 'var(--text-muted, #6E6862)' }}>

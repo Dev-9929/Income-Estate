@@ -38,7 +38,7 @@ export default async function PropertiesPage({
     redirect('/roi-properties')
   }
 
-  const searchData = searchProperties(query)
+  const searchData = await searchProperties(query)
 
   return <PropertySearchResultsClient searchData={searchData} initialQuery={query} />
 }

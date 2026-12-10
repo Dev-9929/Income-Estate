@@ -31,6 +31,16 @@ const nextConfig = {
     return [
       {
         source: '/properties',
+        missing: [
+          {
+            type: 'query',
+            key: 'search',
+          },
+          {
+            type: 'query',
+            key: 'q',
+          },
+        ],
         destination: '/roi-properties',
         permanent: true,
       },

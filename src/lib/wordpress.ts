@@ -196,6 +196,11 @@ export interface WPBlogPostNode {
   slug: string
   excerpt?: string
   date: string
+  author?: {
+    node?: {
+      name?: string
+    }
+  }
   categories?: {
     nodes?: Array<{
       name?: string
@@ -287,6 +292,11 @@ export const GET_ALL_BLOG_POSTS_QUERY = `
         slug
         excerpt
         date
+        author {
+          node {
+            name
+          }
+        }
         categories {
           nodes {
             name
@@ -319,6 +329,11 @@ export const GET_BLOG_POST_BY_SLUG_QUERY = `
       slug
       excerpt
       date
+      author {
+        node {
+          name
+        }
+      }
       categories {
         nodes {
           name
@@ -344,16 +359,44 @@ export const GET_BLOG_POST_BY_SLUG_QUERY = `
   }
 `
 
+function mapMockBlogToWPNode(blog: BlogPostItem): WPBlogPostNode {
+  return {
+    title: blog.title,
+    slug: blog.slug,
+    excerpt: blog.excerpt,
+    date: blog.date,
+    content: blog.contentHtml,
+    author: {
+      node: {
+        name: blog.author,
+      },
+    },
+    categories: {
+      nodes: [{ name: blog.category, slug: blog.category.toLowerCase().replace(/\s+/g, '-') }],
+    },
+    featuredImage: {
+      node: {
+        sourceUrl: blog.image,
+        altText: blog.title,
+      },
+    },
+  }
+}
+
 export async function getAllLiveBlogPosts(): Promise<WPBlogPostNode[]> {
   try {
     const data = await fetchGraphQL<WPAllBlogPostsResponse>(GET_ALL_BLOG_POSTS_QUERY)
-    const nodes = data?.posts?.nodes || []
-    // Exclude "hello-world" default WordPress post as a safety net
-    return nodes.filter((post) => post.slug && post.slug.toLowerCase() !== 'hello-world')
+    const nodes = (data?.posts?.nodes || []).filter(
+      (post) => post.slug && post.slug.toLowerCase() !== 'hello-world'
+    )
+    if (nodes.length > 0) {
+      return nodes
+    }
   } catch (error) {
     console.error('Error fetching live WordPress blog posts:', error)
-    return []
   }
+
+  return blogsListingData.map(mapMockBlogToWPNode)
 }
 
 export async function getLiveBlogPostBySlug(slug: string): Promise<WPBlogPostNode | null> {
@@ -361,11 +404,15 @@ export async function getLiveBlogPostBySlug(slug: string): Promise<WPBlogPostNod
 
   try {
     const data = await fetchGraphQL<WPBlogPostBySlugResponse>(GET_BLOG_POST_BY_SLUG_QUERY, { slug })
-    return data?.post || null
+    if (data?.post) {
+      return data.post
+    }
   } catch (error) {
     console.error(`Error fetching WordPress blog post with slug "${slug}":`, error)
-    return null
   }
+
+  const localBlog = getBlogBySlug(slug)
+  return localBlog ? mapMockBlogToWPNode(localBlog) : null
 }
 
 export const GET_ALL_NEWS_ITEMS_QUERY = `
@@ -377,6 +424,11 @@ export const GET_ALL_NEWS_ITEMS_QUERY = `
         excerpt
         date
         content
+        author {
+          node {
+            name
+          }
+        }
         categories: newsCategories {
           nodes {
             name
@@ -410,6 +462,11 @@ export const GET_NEWS_ITEM_BY_SLUG_QUERY = `
       excerpt
       date
       content
+      author {
+        node {
+          name
+        }
+      }
       categories: newsCategories {
         nodes {
           name
@@ -444,6 +501,30 @@ export interface WPNewsItemBySlugResponse {
   newsItem?: WPBlogPostNode | null
 }
 
+function mapMockNewsToWPNode(news: NewsPostItem): WPBlogPostNode {
+  return {
+    title: news.title,
+    slug: news.slug,
+    excerpt: news.excerpt,
+    date: news.date,
+    content: news.contentHtml,
+    author: {
+      node: {
+        name: news.author,
+      },
+    },
+    categories: {
+      nodes: [{ name: news.category, slug: news.category.toLowerCase().replace(/\s+/g, '-') }],
+    },
+    featuredImage: {
+      node: {
+        sourceUrl: news.image,
+        altText: news.title,
+      },
+    },
+  }
+}
+
 export async function getAllLiveNewsPosts(): Promise<WPBlogPostNode[]> {
   try {
     // 1. First try querying WPGraphQL for Custom Post Type "newsItems"
@@ -454,40 +535,10 @@ export async function getAllLiveNewsPosts(): Promise<WPBlogPostNode[]> {
     }
 
     // 2. Fallback to local structured news dataset if WP CPT has no posts or is pending
-    return newsListingData.map((news) => ({
-      title: news.title,
-      slug: news.slug,
-      excerpt: news.excerpt,
-      date: news.date,
-      content: news.contentHtml,
-      categories: {
-        nodes: [{ name: news.category, slug: news.category.toLowerCase().replace(/\s+/g, '-') }],
-      },
-      featuredImage: {
-        node: {
-          sourceUrl: news.image,
-          altText: news.title,
-        },
-      },
-    }))
+    return newsListingData.map(mapMockNewsToWPNode)
   } catch (error) {
     console.error('Error fetching live WordPress news items:', error)
-    return newsListingData.map((news) => ({
-      title: news.title,
-      slug: news.slug,
-      excerpt: news.excerpt,
-      date: news.date,
-      content: news.contentHtml,
-      categories: {
-        nodes: [{ name: news.category, slug: news.category.toLowerCase().replace(/\s+/g, '-') }],
-      },
-      featuredImage: {
-        node: {
-          sourceUrl: news.image,
-          altText: news.title,
-        },
-      },
-    }))
+    return newsListingData.map(mapMockNewsToWPNode)
   }
 }
 
@@ -498,51 +549,13 @@ export async function getLiveNewsPostBySlug(slug: string): Promise<WPBlogPostNod
     // 1. Try fetching from WPGraphQL newsItem by slug
     const data = await fetchGraphQL<WPNewsItemBySlugResponse>(GET_NEWS_ITEM_BY_SLUG_QUERY, { slug })
     if (data?.newsItem) return data.newsItem
-
-    // 2. Fallback to local news dataset
-    const localNews = getNewsBySlug(slug)
-    if (localNews) {
-      return {
-        title: localNews.title,
-        slug: localNews.slug,
-        excerpt: localNews.excerpt,
-        date: localNews.date,
-        content: localNews.contentHtml,
-        categories: {
-          nodes: [{ name: localNews.category, slug: localNews.category.toLowerCase().replace(/\s+/g, '-') }],
-        },
-        featuredImage: {
-          node: {
-            sourceUrl: localNews.image,
-            altText: localNews.title,
-          },
-        },
-      }
-    }
-    return null
   } catch (error) {
     console.error(`Error fetching WordPress news item with slug "${slug}":`, error)
-    const localNews = getNewsBySlug(slug)
-    if (localNews) {
-      return {
-        title: localNews.title,
-        slug: localNews.slug,
-        excerpt: localNews.excerpt,
-        date: localNews.date,
-        content: localNews.contentHtml,
-        categories: {
-          nodes: [{ name: localNews.category, slug: localNews.category.toLowerCase().replace(/\s+/g, '-') }],
-        },
-        featuredImage: {
-          node: {
-            sourceUrl: localNews.image,
-            altText: localNews.title,
-          },
-        },
-      }
-    }
-    return null
   }
+
+  // 2. Fallback to local news dataset
+  const localNews = getNewsBySlug(slug)
+  return localNews ? mapMockNewsToWPNode(localNews) : null
 }
 
 export const GET_ALL_POSTS_QUERY = `
@@ -742,7 +755,7 @@ export const GET_PROPERTIES_BY_CATEGORY_QUERY = `
       nodes {
         name
         slug
-        properties {
+        properties(first: 100, where: { orderby: { field: DATE, order: DESC } }) {
           nodes {
             id
             databaseId
@@ -948,8 +961,6 @@ export const GET_PROPERTY_BY_SLUG_QUERY = `
           name
           dist
         }
-        locationDesc
-        mapEmbedUrl
         paymentPlan {
           milestone
           timeline
@@ -1041,7 +1052,7 @@ export function mapWPPropertyToPropertyDetailItem(node: WPPropertyNode): Propert
     page?.heroImage?.node?.sourceUrl ||
     node.featuredImage?.node?.sourceUrl ||
     galleryNodes[0]?.sourceUrl ||
-    (isLiveWP ? '' : fallbackDetail.heroImage)
+    fallbackDetail.heroImage
 
   const mainImg = page?.mainImage?.node?.sourceUrl || galleryNodes[0]?.sourceUrl || (isLiveWP ? '' : fallbackDetail.mainImage)
   const thumbImg = page?.thumbImage?.node?.sourceUrl || galleryNodes[1]?.sourceUrl || (isLiveWP ? '' : fallbackDetail.thumbImage)
@@ -1246,6 +1257,9 @@ export async function getAllWordPressProperties(categorySlug?: string): Promise<
 
   if (categorySlug === 'branded-residences' || categorySlug === 'branded') {
     return brandedResidencesListingData
+  }
+  if (categorySlug === 'other-properties') {
+    return []
   }
   return propertiesListingData
 }
@@ -1575,9 +1589,19 @@ export const GET_ABOUT_PAGE_DATA_QUERY = `
   }
 `
 
+interface WPAboutUsPageFields {
+  storyTitle?: string
+  storySubtitle?: string
+  storyParagraphs?: Array<{ text?: string }>
+  founders?: AboutPageDynamicData['founders']
+  pillars?: AboutPageDynamicData['pillars']
+}
+
 export async function getAboutPageDynamicData(): Promise<AboutPageDynamicData> {
   try {
-    const data = await fetchGraphQL<{ page?: { aboutUsPage?: any } }>(GET_ABOUT_PAGE_DATA_QUERY)
+    const data = await fetchGraphQL<{ page?: { aboutUsPage?: WPAboutUsPageFields } }>(
+      GET_ABOUT_PAGE_DATA_QUERY
+    )
     const aboutFields = data?.page?.aboutUsPage
 
     return {
@@ -1587,7 +1611,7 @@ export async function getAboutPageDynamicData(): Promise<AboutPageDynamicData> {
         'Every strong venture begins with a gap in the market and more importantly, the experience to recognize it.',
       storyParagraphs:
         aboutFields?.storyParagraphs && aboutFields.storyParagraphs.length > 0
-          ? aboutFields.storyParagraphs.map((p: any) => p.text).filter(Boolean)
+          ? aboutFields.storyParagraphs.map((p) => p.text || '').filter(Boolean)
           : undefined,
       founders:
         aboutFields?.founders && aboutFields.founders.length > 0
@@ -1635,9 +1659,17 @@ export const GET_HOW_IT_WORKS_DATA_QUERY = `
   }
 `
 
+interface WPHowItWorksPageFields {
+  heroTitle?: string
+  heroSubtitle?: string
+  steps?: HowItWorksPageDynamicData['steps']
+}
+
 export async function getHowItWorksPageDynamicData(): Promise<HowItWorksPageDynamicData> {
   try {
-    const data = await fetchGraphQL<{ page?: { howItWorksPage?: any } }>(GET_HOW_IT_WORKS_DATA_QUERY)
+    const data = await fetchGraphQL<{ page?: { howItWorksPage?: WPHowItWorksPageFields } }>(
+      GET_HOW_IT_WORKS_DATA_QUERY
+    )
     const hiwFields = data?.page?.howItWorksPage
 
     return {
@@ -1688,30 +1720,45 @@ export const GET_SERVICES_PAGE_DATA_QUERY = `
   }
 `
 
+interface WPServiceRawItem {
+  title?: string
+  description?: string
+  features?: string | string[]
+}
+
+interface WPServicesPageFields {
+  heroTitle?: string
+  heroSubtitle?: string
+  investorServices?: WPServiceRawItem[]
+  developerServices?: WPServiceRawItem[]
+}
+
+function mapWPServiceItems(items?: WPServiceRawItem[]): ServiceItemData[] | undefined {
+  if (!items || items.length === 0) return undefined
+  return items.map((s) => ({
+    title: s.title || '',
+    description: s.description || '',
+    features:
+      typeof s.features === 'string'
+        ? s.features.split('\n').filter(Boolean)
+        : Array.isArray(s.features)
+        ? s.features
+        : [],
+  }))
+}
+
 export async function getServicesPageDynamicData(): Promise<ServicesPageDynamicData> {
   try {
-    const data = await fetchGraphQL<{ page?: { servicesPage?: any } }>(GET_SERVICES_PAGE_DATA_QUERY)
+    const data = await fetchGraphQL<{ page?: { servicesPage?: WPServicesPageFields } }>(
+      GET_SERVICES_PAGE_DATA_QUERY
+    )
     const servFields = data?.page?.servicesPage
 
     return {
       heroTitle: servFields?.heroTitle || 'OUR SERVICES',
       heroSubtitle: servFields?.heroSubtitle || undefined,
-      investorServices:
-        servFields?.investorServices && servFields.investorServices.length > 0
-          ? servFields.investorServices.map((s: any) => ({
-              title: s.title || '',
-              description: s.description || '',
-              features: typeof s.features === 'string' ? s.features.split('\n').filter(Boolean) : [],
-            }))
-          : undefined,
-      developerServices:
-        servFields?.developerServices && servFields.developerServices.length > 0
-          ? servFields.developerServices.map((s: any) => ({
-              title: s.title || '',
-              description: s.description || '',
-              features: typeof s.features === 'string' ? s.features.split('\n').filter(Boolean) : [],
-            }))
-          : undefined,
+      investorServices: mapWPServiceItems(servFields?.investorServices),
+      developerServices: mapWPServiceItems(servFields?.developerServices),
     }
   } catch (error) {
     console.warn('WPGraphQL servicesPage fetch failed, using fallbacks:', error)
@@ -1752,9 +1799,17 @@ export const GET_CONTACT_PAGE_DATA_QUERY = `
   }
 `
 
+interface WPContactPageFields {
+  heroTitle?: string
+  heroSubtitle?: string
+  offices?: OfficeLocationData[]
+}
+
 export async function getContactPageDynamicData(): Promise<ContactPageDynamicData> {
   try {
-    const data = await fetchGraphQL<{ page?: { contactPage?: any } }>(GET_CONTACT_PAGE_DATA_QUERY)
+    const data = await fetchGraphQL<{ page?: { contactPage?: WPContactPageFields } }>(
+      GET_CONTACT_PAGE_DATA_QUERY
+    )
     const contactFields = data?.page?.contactPage
 
     return {

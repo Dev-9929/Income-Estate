@@ -1,8 +1,9 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { ChevronDown, SlidersHorizontal, Check } from 'lucide-react'
 import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 import { PreFooterCta } from '@/components/home/PreFooterCta'
@@ -13,22 +14,39 @@ interface BlogListingClientProps {
   initialPosts: WPBlogPostNode[]
 }
 
+interface CategoryOption {
+  label: string
+  count: number
+}
+
 export function BlogListingClient({ initialPosts }: BlogListingClientProps) {
   const [isCalcOpen, setIsCalcOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState('ALL')
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
   const [email, setEmail] = useState('')
   const [subscribed, setSubscribed] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
-  // Dynamically extract unique categories from the live posts, keeping them clean & uppercase
-  const categories = useMemo(() => {
-    const catsSet = new Set<string>()
+  // Dynamically extract unique categories and post counts from live posts
+  const categoryOptions = useMemo<CategoryOption[]>(() => {
+    const counts = new Map<string, number>()
+
     initialPosts.forEach((post) => {
+      const uniquePostCats = new Set<string>()
       post.categories?.nodes?.forEach((cat) => {
-        if (cat.name) catsSet.add(cat.name.toUpperCase())
+        if (cat.name) uniquePostCats.add(cat.name.toUpperCase())
+      })
+      uniquePostCats.forEach((catName) => {
+        counts.set(catName, (counts.get(catName) || 0) + 1)
       })
     })
-    const catsArray = Array.from(catsSet)
-    return ['ALL', ...(catsArray.length > 0 ? catsArray : ['FRACTIONAL GUIDE', 'RESORT ASSETS', 'TAX & LEGAL', 'MARKET TRENDS'])]
+
+    const dynamicCats: CategoryOption[] = Array.from(counts.entries()).map(([label, count]) => ({
+      label,
+      count,
+    }))
+
+    return [{ label: 'ALL', count: initialPosts.length }, ...dynamicCats]
   }, [initialPosts])
 
   const filteredBlogs = useMemo(() => {
@@ -39,6 +57,29 @@ export function BlogListingClient({ initialPosts }: BlogListingClientProps) {
       )
     })
   }, [activeCategory, initialPosts])
+
+  useEffect(() => {
+    if (!isDropdownOpen) return
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false)
+      }
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsDropdownOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isDropdownOpen])
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault()
@@ -63,24 +104,65 @@ export function BlogListingClient({ initialPosts }: BlogListingClientProps) {
 
       {/* Blogs Layout */}
       <main className="container section-padding">
-        {/* Breadcrumbs */}
-        <nav className="breadcrumbs" aria-label="breadcrumb" style={{ marginBottom: '2rem' }}>
-          <Link href="/">Home</Link>
-          <span>&gt;</span>
-          Blogs &amp; Insights
-        </nav>
+        {/* Top Toolbar: Breadcrumbs (Left) + Category Dropdown Filter (Right) */}
+        <div className="blog-toolbar">
+          <nav className="breadcrumbs" aria-label="breadcrumb">
+            <Link href="/">Home</Link>
+            <span>&gt;</span>
+            <span>Blogs &amp; Insights</span>
+          </nav>
 
-        {/* Category Filters */}
-        <div className="blog-filters">
-          {categories.map((cat) => (
+          <div className="blog-dropdown-wrap" ref={dropdownRef}>
             <button
-              key={cat}
-              className={`blog-filter-btn ${activeCategory === cat ? 'active' : ''}`}
-              onClick={() => setActiveCategory(cat)}
+              type="button"
+              className="blog-dropdown-trigger"
+              aria-haspopup="listbox"
+              aria-expanded={isDropdownOpen}
+              aria-label="Filter blogs by category"
+              onClick={() => setIsDropdownOpen((prev) => !prev)}
             >
-              {cat}
+              <span className="blog-dropdown-trigger-label">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#D4AF6A] flex-shrink-0" />
+                <span className="blog-dropdown-trigger-value">
+                  {activeCategory === 'ALL' ? 'Filter: All Categories' : activeCategory}
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-[#061D15] flex-shrink-0 transition-transform duration-200 ${
+                  isDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
-          ))}
+
+            {isDropdownOpen && (
+              <div className="blog-dropdown-menu" role="listbox" aria-label="Blog categories">
+                {categoryOptions.map((option) => {
+                  const isActive = activeCategory === option.label
+                  return (
+                    <button
+                      key={option.label}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      className={`blog-dropdown-option ${isActive ? 'active' : ''}`}
+                      onClick={() => {
+                        setActiveCategory(option.label)
+                        setIsDropdownOpen(false)
+                      }}
+                    >
+                      <span className="flex items-center gap-2 min-w-0 truncate">
+                        {isActive && <Check className="w-3.5 h-3.5 text-[#D4AF6A] flex-shrink-0" />}
+                        <span className="truncate">
+                          {option.label === 'ALL' ? 'All Categories' : option.label}
+                        </span>
+                      </span>
+                      <span className="blog-dropdown-count">({option.count})</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Blogs Grid */}

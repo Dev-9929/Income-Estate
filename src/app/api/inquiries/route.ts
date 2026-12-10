@@ -62,16 +62,21 @@ export async function POST(req: Request) {
       const restBaseUrl = wpEndpoint.replace(/\/graphql\/?$/, '')
       const wpRestUrl = `${restBaseUrl}/wp-json/income-estate/v1/inquiry`
 
-      try {
-        await fetch(wpRestUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(inquiryPayload),
-        })
-      } catch (wpErr) {
-        console.warn('WordPress Lead Storage REST notice:', wpErr)
+      const wpRes = await fetch(wpRestUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(inquiryPayload),
+      })
+
+      if (!wpRes.ok) {
+        const wpErrText = await wpRes.text().catch(() => wpRes.statusText)
+        console.error('WordPress Lead Storage REST error:', wpRes.status, wpErrText)
+        return NextResponse.json(
+          { error: 'Unable to record inquiry right now. Please try again shortly.' },
+          { status: 502 }
+        )
       }
     }
 

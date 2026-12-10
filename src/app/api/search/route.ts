@@ -6,7 +6,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
     const query = searchParams.get('q') || searchParams.get('query') || searchParams.get('search') || ''
 
-    const searchResponse = searchProperties(query)
+    const searchResponse = await searchProperties(query)
 
     return NextResponse.json(searchResponse, {
       status: 200,

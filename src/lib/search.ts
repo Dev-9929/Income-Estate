@@ -1,5 +1,38 @@
 import propertiesRaw from '@/data/properties.json'
 import { propertiesDetailData } from '@/data/property-detail-data'
+import { getAllWordPressProperties } from '@/lib/wordpress'
+import type { Property } from '@/types/property'
+
+interface SearchablePropertyRecord {
+  id: string
+  slug: string
+  title: string
+  titleAccent?: string
+  tagline?: string
+  category: string
+  badges?: string[]
+  location: {
+    city: string
+    microMarket: string
+    fullAddress: string
+  }
+  roi: {
+    rentalYieldPercent: number
+    targetIrrPercent: number
+    tenantName?: string
+    tenantProfile?: string
+  }
+  price: {
+    formattedInr?: string
+    formattedAed?: string
+    formattedUsd?: string
+  }
+  media: {
+    heroImage?: string
+    thumbnailImage?: string
+  }
+  extraSearchText?: string
+}
 
 export interface SearchResultItem {
   id: string
@@ -108,7 +141,7 @@ function extractYieldCriteria(rawQuery: string): { minYield?: number; maxYield?:
   return {}
 }
 
-export function searchProperties(rawQuery: string): SearchEngineResponse {
+export async function searchProperties(rawQuery: string): Promise<SearchEngineResponse> {
   const query = (rawQuery || '').trim()
 
   if (!query) {
@@ -122,41 +155,81 @@ export function searchProperties(rawQuery: string): SearchEngineResponse {
     .split(/\s+/)
     .filter((t) => t.length > 1 && !['the', 'and', 'for', 'in', 'of', 'with', 'by', 'net', 'annual', 'yield'].includes(t))
 
-  // Combine raw properties.json with propertiesDetailData
-  const combinedMap = new Map<string, any>()
+  // Combine raw properties.json, propertiesDetailData, and live WordPress properties
+  const combinedMap = new Map<string, SearchablePropertyRecord>()
 
-  for (const item of propertiesRaw as any[]) {
+  for (const item of propertiesRaw as Property[]) {
     if (item.slug) {
-      combinedMap.set(item.slug, { ...item })
+      combinedMap.set(item.slug, {
+        id: item.id,
+        slug: item.slug,
+        title: item.title,
+        titleAccent: item.titleAccent,
+        tagline: item.tagline,
+        category: item.category,
+        badges: item.badges,
+        location: {
+          city: item.location.city,
+          microMarket: item.location.microMarket,
+          fullAddress: item.location.fullAddress,
+        },
+        roi: {
+          rentalYieldPercent: item.roi.rentalYieldPercent,
+          targetIrrPercent: item.roi.targetIrrPercent,
+          tenantName: item.roi.tenantName,
+          tenantProfile: item.roi.tenantProfile,
+        },
+        price: {
+          formattedInr: item.price.formattedInr,
+          formattedAed: item.price.formattedAed,
+          formattedUsd: item.price.formattedUsd,
+        },
+        media: {
+          heroImage: item.media.heroImage,
+          thumbnailImage: item.media.thumbnailImage,
+        },
+      })
     }
   }
 
   for (const [slug, detail] of Object.entries(propertiesDetailData)) {
-    const existing = combinedMap.get(slug) || {}
+    const existing = combinedMap.get(slug)
     const parsedYield = parseFloat(detail.rentalYield || detail.targetIrr || '0') || 0
-    
+    const derivedCity = detail.location.includes('Gurugram')
+      ? 'Gurugram'
+      : detail.location.includes('Jaipur')
+      ? 'Jaipur'
+      : detail.location.includes('Dubai')
+      ? 'Dubai'
+      : 'India'
+
     combinedMap.set(slug, {
-      ...existing,
-      id: detail.id || existing.id || slug,
-      slug: detail.slug || existing.slug || slug,
-      title: existing.title || `${detail.title} ${detail.titleAccent || ''}`.trim(),
-      category: existing.category || (detail.propertyType?.toLowerCase().includes('residential') ? 'branded' : 'commercial'),
-      location: existing.location || {
-        city: detail.location.includes('Gurugram') ? 'Gurugram' : detail.location.includes('Jaipur') ? 'Jaipur' : detail.location.includes('Dubai') ? 'Dubai' : 'India',
+      id: detail.id || existing?.id || slug,
+      slug: detail.slug || existing?.slug || slug,
+      title: existing?.title || `${detail.title} ${detail.titleAccent || ''}`.trim(),
+      titleAccent: existing?.titleAccent || detail.titleAccent,
+      tagline: existing?.tagline || detail.highlightsIntro,
+      category:
+        existing?.category ||
+        (detail.propertyType?.toLowerCase().includes('residential') ? 'branded-residences' : 'commercial'),
+      badges: existing?.badges,
+      location: existing?.location || {
+        city: derivedCity,
         microMarket: detail.location,
         fullAddress: detail.location,
       },
-      roi: existing.roi || {
+      roi: existing?.roi || {
         rentalYieldPercent: parsedYield,
         targetIrrPercent: parseFloat(detail.targetIrr || '0') || 0,
       },
-      price: existing.price || {
+      price: existing?.price || {
         formattedInr: detail.priceStarting,
       },
-      media: existing.media || {
+      media: existing?.media || {
         heroImage: detail.heroImage || detail.mainImage,
       },
       extraSearchText: [
+        existing?.extraSearchText,
         detail.overviewHeading,
         detail.overviewHeadingAccent,
         detail.overviewText1,
@@ -164,8 +237,68 @@ export function searchProperties(rawQuery: string): SearchEngineResponse {
         ...(detail.overviewFullStory || []),
         ...(detail.overviewHighlights || []),
         ...(detail.projectHighlights || []),
-      ].filter(Boolean).join(' '),
+      ]
+        .filter(Boolean)
+        .join(' '),
     })
+  }
+
+  // Merge live WordPress properties so newly published WP listings are searchable
+  try {
+    const wpProperties = await getAllWordPressProperties()
+    for (const wpItem of wpProperties) {
+      if (!wpItem.slug) continue
+      const existing = combinedMap.get(wpItem.slug)
+      const parsedWpYield = parseFloat(wpItem.roi || '0') || 0
+
+      if (!existing) {
+        combinedMap.set(wpItem.slug, {
+          id: wpItem.id,
+          slug: wpItem.slug,
+          title: wpItem.title,
+          category: wpItem.category || 'roi-properties',
+          location: {
+            city: wpItem.location,
+            microMarket: wpItem.location,
+            fullAddress: wpItem.location,
+          },
+          roi: {
+            rentalYieldPercent: parsedWpYield,
+            targetIrrPercent: parsedWpYield,
+          },
+          price: {
+            formattedInr: wpItem.investment,
+          },
+          media: {
+            heroImage: wpItem.image,
+          },
+        })
+      } else if (
+        wpItem.category === 'roi-properties' ||
+        wpItem.category === 'branded-residences' ||
+        wpItem.category === 'other-properties'
+      ) {
+        combinedMap.set(wpItem.slug, {
+          ...existing,
+          title: wpItem.title || existing.title,
+          category: wpItem.category,
+          roi: {
+            ...existing.roi,
+            rentalYieldPercent: parsedWpYield || existing.roi.rentalYieldPercent,
+          },
+          price: {
+            ...existing.price,
+            formattedInr: wpItem.investment || existing.price.formattedInr,
+          },
+          media: {
+            ...existing.media,
+            heroImage: wpItem.image || existing.media.heroImage,
+          },
+        })
+      }
+    }
+  } catch (err) {
+    console.warn('Live WP properties merge skipped in search:', err)
   }
 
   const resultsWithScore: SearchResultItem[] = []

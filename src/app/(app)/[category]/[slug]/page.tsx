@@ -1,6 +1,6 @@
 import React from 'react'
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getWordPressPropertyBySlug, getAllWordPressProperties } from '@/lib/wordpress'
 import { generateWPSEOMetadata, YoastJsonLd } from '@/lib/seo'
 import { getAllPropertySlugs } from '@/data/property-detail-data'
@@ -11,14 +11,34 @@ export const revalidate = 60 // ISR revalidation every 60 seconds
 const VALID_CATEGORIES = ['roi-properties', 'branded-residences', 'other-properties'] as const
 
 export async function generateStaticParams() {
-  const slugs = getAllPropertySlugs()
-  const params: Array<{ category: string; slug: string }> = []
+  const [roiProps, brandedProps, otherProps] = await Promise.all([
+    getAllWordPressProperties('roi-properties'),
+    getAllWordPressProperties('branded-residences'),
+    getAllWordPressProperties('other-properties'),
+  ])
 
-  VALID_CATEGORIES.forEach((category) => {
-    slugs.forEach((slug) => {
-      params.push({ category, slug })
-    })
-  })
+  const params: Array<{ category: string; slug: string }> = []
+  const seen = new Set<string>()
+
+  const pushUnique = (category: string, slug?: string) => {
+    if (!slug) return
+    const key = `${category}:${slug}`
+    if (seen.has(key)) return
+    seen.add(key)
+    params.push({ category, slug })
+  }
+
+  roiProps.forEach((p) => pushUnique('roi-properties', p.slug))
+  brandedProps.forEach((p) => pushUnique('branded-residences', p.slug))
+  otherProps.forEach((p) => pushUnique('other-properties', p.slug))
+
+  for (const slug of getAllPropertySlugs()) {
+    const isBranded =
+      slug === 'skyline-arcadia' ||
+      slug === 'greenz-by-danube' ||
+      slug === 'tonino-lamborghini-residences'
+    pushUnique(isBranded ? 'branded-residences' : 'roi-properties', slug)
+  }
 
   return params
 }
@@ -67,6 +87,19 @@ export default async function PropertyDetailPage({
   const res = await getWordPressPropertyBySlug(slug)
   if (!res) {
     notFound()
+  }
+
+  const wpCategories = res.node?.propertyCategories?.nodes
+    ?.map((c) => c.slug)
+    .filter((s): s is (typeof VALID_CATEGORIES)[number] =>
+      Boolean(s && VALID_CATEGORIES.includes(s as (typeof VALID_CATEGORIES)[number]))
+    )
+  if (
+    wpCategories &&
+    wpCategories.length > 0 &&
+    !wpCategories.includes(category as (typeof VALID_CATEGORIES)[number])
+  ) {
+    redirect(`/${wpCategories[0]}/${slug}`)
   }
 
   // Fetch properties belonging ONLY to this category

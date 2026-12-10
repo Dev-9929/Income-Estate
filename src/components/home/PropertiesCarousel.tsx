@@ -13,7 +13,10 @@ export function PropertiesCarousel({
 }: PropertiesCarouselProps) {
   // Filter out any non-ROI properties to ensure strict ROI category isolation
   const roiProperties = properties.filter(
-    (p) => p.category !== 'branded' && p.slug !== 'greenz-by-danube'
+    (p) =>
+      p.category !== 'branded' &&
+      p.category !== 'branded-residences' &&
+      p.slug !== 'greenz-by-danube'
   )
   const totalItems = roiProperties.length
 

@@ -18,7 +18,7 @@ export const propertiesListingData: PropertyListingItem[] = [
     investment: '₹ 80 LACS.',
     image: '/assets/wordpress_media/Turbun_Group_Resort_Reception_View_08.jpg.jpg',
     slug: 'turban-resort-chandwaji',
-    category: 'resort',
+    category: 'roi-properties',
   },
   {
     id: 'london-street',
@@ -28,7 +28,7 @@ export const propertiesListingData: PropertyListingItem[] = [
     units: '42+',
     image: '/assets/wordpress_media/Backyard-Landscaping-Ideas-Landscape-Art.webp',
     slug: 'london-street',
-    category: 'resort',
+    category: 'roi-properties',
   },
   {
     id: 'turban-group-resort',
@@ -38,7 +38,7 @@ export const propertiesListingData: PropertyListingItem[] = [
     roi: '9.2%',
     image: '/assets/wordpress_media/Turbun_Group_Resort_Reception_View_10.jpg.jpg',
     slug: 'turban-group-resort',
-    category: 'resort',
+    category: 'roi-properties',
   },
   {
     id: 'aryaville',
@@ -48,7 +48,7 @@ export const propertiesListingData: PropertyListingItem[] = [
     roi: '7%',
     image: '/assets/wordpress_media/arayvilla-scaled-1.webp',
     slug: 'aryaville',
-    category: 'resort',
+    category: 'roi-properties',
   },
 ]
 
@@ -105,17 +105,17 @@ export const brandedResidencesListingData: PropertyListingItem[] = [
     image:
       '/assets/wordpress_media/Project-Photo-9-Skyline-Arcadia-Jaipur-5442983_2000_1226.jpg',
     slug: 'skyline-arcadia',
-    category: 'branded',
+    category: 'branded-residences',
   },
   {
-    id: 'greenz-danube',
+    id: 'greenz-by-danube',
     title: 'GREENZ BY DANUBE',
     location: 'DUBAI, UAE',
     investment: 'AED 3.5 M',
     units: '12+',
     image: '/assets/wordpress_media/Backyard-Landscaping-Ideas-Landscape-Art.webp',
-    slug: 'greenz-danube',
-    category: 'branded',
+    slug: 'greenz-by-danube',
+    category: 'branded-residences',
   },
 ]
 

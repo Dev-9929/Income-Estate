@@ -1,3 +1,6 @@
+import propertiesRaw from './properties.json'
+import type { Property } from '@/types/property'
+
 export interface PropertyFact {
   val: string
   lbl: string
@@ -1000,18 +1003,118 @@ export const propertiesDetailData: Record<string, PropertyDetailItem> = {
   },
 }
 
+const SLUG_ALIASES: Record<string, string> = {
+  'greenz-danube': 'greenz-by-danube',
+}
+
+function mapJsonPropertyToDetailItem(prop: Property): PropertyDetailItem {
+  const galleryClasses = ['pd2-gi-1', 'pd2-gi-2', 'pd2-gi-3', 'pd2-gi-4', 'pd2-gi-5', 'pd2-gi-6']
+  const primaryPrice =
+    prop.location.country === 'United Arab Emirates'
+      ? prop.price.formattedAed
+      : prop.price.formattedInr
+
+  return {
+    id: prop.id,
+    slug: prop.slug,
+    title: prop.title,
+    titleAccent: prop.titleAccent,
+    heroLabel: prop.badges[0] || 'Institutional Real Estate Asset',
+    location: `${prop.location.microMarket}, ${prop.location.city}`,
+    heroImage: prop.media.heroImage,
+    priceStarting: primaryPrice,
+    rentalYield: `${prop.roi.rentalYieldPercent}%`,
+    targetIrr: `${prop.roi.targetIrrPercent}%`,
+    propertyType: prop.category,
+    possession: prop.specs.possessionDate,
+    projectScope: `${prop.specs.unitsAvailable}+ Units`,
+    sizeArea: `${prop.specs.superAreaSqFt.toLocaleString('en-IN')} SqFt`,
+    overviewTag: 'Investment Overview',
+    overviewHeading: prop.overview.heading,
+    overviewHeadingAccent: prop.overview.subheading || '',
+    overviewText1: prop.overview.paragraphs[0] || prop.tagline,
+    overviewText2: prop.overview.paragraphs[1] || '',
+    overviewFullStory: prop.overview.paragraphs,
+    overviewHighlights: prop.overview.keyHighlights,
+    projectHighlights: prop.overview.keyHighlights,
+    highlightsIntro: prop.tagline,
+    mainImage: prop.media.gallery[0]?.url || prop.media.heroImage,
+    thumbImage: prop.media.gallery[1]?.url || prop.media.thumbnailImage,
+    facts: [
+      { val: `${prop.roi.rentalYieldPercent}%`, lbl: 'Rental Yield' },
+      { val: `${prop.roi.targetIrrPercent}%`, lbl: 'Target IRR' },
+      { val: `${prop.roi.leaseDurationYears} Yrs`, lbl: 'Lease Term' },
+      { val: prop.specs.possessionDate, lbl: 'Possession' },
+    ],
+    gallery: prop.media.gallery.map((g, idx) => ({
+      image: g.url,
+      label: g.title || g.alt,
+      gridClass: galleryClasses[idx % galleryClasses.length],
+    })),
+    roiMetrics: [
+      { label: 'Annual Rental Yield', val: `${prop.roi.rentalYieldPercent}%`, isGold: true },
+      { label: 'Target IRR', val: `${prop.roi.targetIrrPercent}%` },
+      { label: 'Lock-In Period', val: prop.roi.lockInPeriod },
+    ],
+    tenants: [
+      { name: prop.roi.tenantName, detail: prop.roi.tenantProfile },
+    ],
+    roiFrontImage: prop.media.heroImage,
+    roiBackImage: prop.media.thumbnailImage,
+    amenities: prop.amenities.map((a) => ({
+      name: a.name,
+      iconType: a.iconKey,
+    })),
+    brochureUrl: prop.media.brochurePdfUrl,
+    locationDesc: prop.location.fullAddress,
+    mapEmbedUrl: prop.location.mapEmbedUrl,
+    nearby: prop.location.nearbyLandmarks.map((l) => ({
+      name: l.name,
+      dist: l.distance,
+    })),
+    paymentPlan: prop.paymentPlan.map((p) => ({
+      milestone: p.milestone,
+      timeline: p.timeline,
+      percent: p.percent || (p.percentage !== undefined ? `${p.percentage}%` : undefined),
+      percentage: p.percentage,
+      amount: p.amount,
+      isHighlight: p.isHighlighted,
+    })),
+    constructionStages: prop.constructionUpdates.map((c) => ({
+      image: c.imageUrl,
+      overlay: `${c.stage}: ${c.title} (${c.progressPercent}%)`,
+    })),
+    faqs: prop.faqs.map((f) => ({
+      question: f.question,
+      answer: f.answer,
+    })),
+    similarProperties: [],
+  }
+}
+
 export function getPropertyDetailBySlug(slug: string): PropertyDetailItem | undefined {
-  return propertiesDetailData[slug] || propertiesDetailData['skyline-arcadia']
+  const normalizedSlug = SLUG_ALIASES[slug] || slug
+
+  if (propertiesDetailData[normalizedSlug]) {
+    return propertiesDetailData[normalizedSlug]
+  }
+
+  const jsonMatch = (propertiesRaw as Property[]).find(
+    (p) => p.slug === normalizedSlug || p.id === normalizedSlug
+  )
+  if (jsonMatch) {
+    return mapJsonPropertyToDetailItem(jsonMatch)
+  }
+
+  return undefined
 }
 
 export function getAllPropertySlugs(): string[] {
-  return [
-    'skyline-arcadia',
-    'turban-resort-chandwaji',
-    'london-street',
-    'tonino-lamborghini-residences',
-    'turban-group-resort',
-    'aryaville',
-    'greenz-danube',
-  ]
+  const slugSet = new Set<string>(Object.keys(propertiesDetailData))
+  for (const prop of propertiesRaw as Property[]) {
+    if (prop.slug) {
+      slugSet.add(prop.slug)
+    }
+  }
+  return Array.from(slugSet)
 }

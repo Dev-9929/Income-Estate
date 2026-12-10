@@ -9,27 +9,11 @@ import { PreFooterCta } from '@/components/home/PreFooterCta'
 import { CalculatorModal } from '@/components/modals/CalculatorModal'
 import { WPBlogPostNode, formatPostDate, calculateReadTime } from '@/lib/wordpress'
 import { AuthorBioCard } from '@/components/blog/AuthorBioCard'
+import { sanitizeAndFormatHtml } from '@/lib/utils'
 
 interface NewsDetailClientProps {
   news: WPBlogPostNode
   recentNews: WPBlogPostNode[]
-}
-
-// Sanitizer & table wrapper for news article HTML
-function processArticleHtml(html?: string): string {
-  if (!html) return ''
-  let sanitized = html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/on\w+="[^"]*"/gi, '')
-    .replace(/on\w+='[^']*'/gi, '')
-    .replace(/javascript:/gi, '')
-
-  sanitized = sanitized.replace(
-    /(<table\b[^>]*>[\s\S]*?<\/table>)/gi,
-    '<div class="article-table-wrapper">$1</div>'
-  )
-
-  return sanitized
 }
 
 export function NewsDetailClient({ news, recentNews }: NewsDetailClientProps) {
@@ -54,7 +38,9 @@ export function NewsDetailClient({ news, recentNews }: NewsDetailClientProps) {
     news.categories?.nodes?.[0]?.name?.toUpperCase() || 'MARKET NEWS'
   const formattedDate = formatPostDate(news.date)
   const readTime = calculateReadTime(news.content || news.excerpt)
-  const processedContent = processArticleHtml(news.content || news.excerpt)
+  const authorName =
+    news.author?.node?.name?.toUpperCase() || 'INCOME ESTATE NEWS DESK'
+  const processedContent = sanitizeAndFormatHtml(news.content || news.excerpt)
 
   return (
     <div className="main-wrapper">
@@ -79,7 +65,7 @@ export function NewsDetailClient({ news, recentNews }: NewsDetailClientProps) {
           <span className="article-category">{categoryName}</span>
           <h1 className="article-title">{news.title}</h1>
           <div className="article-meta">
-            BY INCOME ESTATE NEWS DESK &bull; {formattedDate.toUpperCase()} &bull; {readTime.toUpperCase()}
+            BY {authorName} &bull; {formattedDate.toUpperCase()} &bull; {readTime.toUpperCase()}
           </div>
         </div>
       </section>

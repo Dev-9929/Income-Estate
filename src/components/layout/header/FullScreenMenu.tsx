@@ -346,14 +346,14 @@ export function FullScreenMenu({ isOpen, onClose, onOpenConsultation }: FullScre
 
                 <div className="flex items-center gap-3">
                   <a
-                    href="tel:+919876543210"
+                    href="tel:+917665212212"
                     className="p-3 rounded-full border border-white/15 bg-white/5 hover:border-[#CCAF72] hover:bg-[#CCAF72] hover:text-[#040D0A] text-white transition-all shadow-md"
                     aria-label="Call Private Desk"
                   >
                     <PhoneCall className="w-4 h-4" />
                   </a>
                   <a
-                    href="https://wa.me/919876543210"
+                    href="https://wa.me/917665212212"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="p-3 rounded-full border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-400 transition-all shadow-md"

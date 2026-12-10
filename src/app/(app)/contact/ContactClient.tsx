@@ -18,6 +18,7 @@ export function ContactClient({ contactData }: ContactClientProps) {
   const [showToast, setShowToast] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmittedSuccess, setIsSubmittedSuccess] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [honeypot, setHoneypot] = useState('')
   const [formData, setFormData] = useState({
     name: '',
@@ -32,9 +33,10 @@ export function ContactClient({ contactData }: ContactClientProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
+    setSubmitError(null)
     try {
       const token = await executeRecaptchaToken('contact_form')
-      await fetch('/api/inquiries', {
+      const res = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -47,17 +49,23 @@ export function ContactClient({ contactData }: ContactClientProps) {
           recaptchaToken: token,
         }),
       })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error((data as { error?: string }).error || 'Failed to submit inquiry. Please try again.')
+      }
       setIsSubmittedSuccess(true)
-    } catch (err) {
-      console.warn('Inquiry submission fallback:', err)
-    } finally {
-      setIsSubmitting(false)
       setShowToast(true)
       setFormData({ name: '', email: '', phone: '', message: '' })
       setHoneypot('')
       setTimeout(() => {
         setShowToast(false)
       }, 3500)
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Something went wrong while submitting your inquiry.'
+      )
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -696,6 +704,23 @@ export function ContactClient({ contactData }: ContactClientProps) {
                     }}
                   />
                 </div>
+
+                {submitError && (
+                  <p
+                    role="alert"
+                    style={{
+                      color: '#b91c1c',
+                      backgroundColor: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: '6px',
+                      padding: '0.7rem 0.9rem',
+                      fontSize: '0.85rem',
+                      margin: 0,
+                    }}
+                  >
+                    {submitError}
+                  </p>
+                )}
 
                 <button
                   type="submit"

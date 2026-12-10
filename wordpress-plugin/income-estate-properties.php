@@ -1288,19 +1288,44 @@ function ie_register_property_page_scf_fields() {
 					'button_label'       => 'Add Similar Property',
 					'show_in_graphql'    => 1,
 					'graphql_field_name' => 'similarProperties',
+					'sub_fields'         => array(
+						array(
+							'key'                => 'field_pd_similar_title',
+							'label'              => 'Property Title',
+							'name'               => 'title',
+							'type'               => 'text',
+							'show_in_graphql'    => 1,
+							'graphql_field_name' => 'title',
+						),
+						array(
+							'key'                => 'field_pd_similar_slug',
+							'label'              => 'Property Slug',
+							'name'               => 'slug',
+							'type'               => 'text',
+							'show_in_graphql'    => 1,
+							'graphql_field_name' => 'slug',
+						),
+						array(
+							'key'                => 'field_pd_similar_price',
+							'label'              => 'Starting Price',
+							'name'               => 'price',
+							'type'               => 'text',
+							'show_in_graphql'    => 1,
+							'graphql_field_name' => 'price',
+						),
+						array(
+							'key'                => 'field_pd_similar_image',
+							'label'              => 'Thumbnail Image',
+							'name'               => 'image',
+							'type'               => 'image',
+							'return_format'      => 'array',
+							'show_in_graphql'    => 1,
+							'graphql_field_name' => 'image',
+						),
+					),
 				),
 
 			),
-			'location'              => array(
-				array(
-					array(
-						'param'    => 'post_type',
-						'operator' => '==',
-						'value'    => 'property',
-					),
-				),
-			),
-			'menu_order'            => 1,
 			'location'              => array(
 				array(
 					array(
@@ -1383,13 +1408,26 @@ add_action( 'rest_api_init', 'ie_register_inquiry_rest_route' );
 
 function ie_handle_inquiry_submission( WP_REST_Request $request ) {
 	$params = $request->get_json_params();
+	if ( ! is_array( $params ) ) {
+		return new WP_REST_Response( array(
+			'success' => false,
+			'message' => 'Invalid JSON payload.',
+		), 400 );
+	}
 
-	$fullName = ! empty( $params['fullName'] ) ? sanitize_text_field( $params['fullName'] ) : 'Anonymous Lead';
+	$fullName = ! empty( $params['fullName'] ) ? sanitize_text_field( $params['fullName'] ) : '';
 	$email    = ! empty( $params['email'] ) ? sanitize_email( $params['email'] ) : '';
 	$phone    = ! empty( $params['phone'] ) ? sanitize_text_field( $params['phone'] ) : '';
 	$budget   = ! empty( $params['budget'] ) ? sanitize_text_field( $params['budget'] ) : 'Not Specified';
 	$source   = ! empty( $params['source'] ) ? sanitize_text_field( $params['source'] ) : 'Website Lead Form';
 	$message  = ! empty( $params['message'] ) ? sanitize_textarea_field( $params['message'] ) : '';
+
+	if ( empty( $fullName ) || ( empty( $phone ) && empty( $email ) ) ) {
+		return new WP_REST_Response( array(
+			'success' => false,
+			'message' => 'Full name and at least one contact method (phone or email) are required.',
+		), 400 );
+	}
 
 	$post_id = wp_insert_post( array(
 		'post_type'    => 'inquiry',
@@ -1493,6 +1531,97 @@ function ie_register_news_scf_fields() {
 	}
 }
 add_action( 'acf/init', 'ie_register_news_scf_fields' );
+
+/**
+ * Helper: Build page-scoped ACF/SCF location rules by page slug(s) and optional front-page status.
+ * Preserves all existing post_meta and WPGraphQL bindings (`map_graphql_types_from_location_rules => 0`).
+ *
+ * @param string[] $slugs              Target page slugs (`post_name`) to match.
+ * @param bool     $include_front_page Whether to also match the WordPress static Front Page.
+ * @return array
+ */
+function ie_get_page_location_rules( array $slugs, $include_front_page = false ) {
+	static $pages_by_slug = null;
+
+	if ( null === $pages_by_slug ) {
+		$pages_by_slug    = array();
+		$all_target_slugs = array(
+			'home',
+			'home-page',
+			'homepage',
+			'about',
+			'about-us',
+			'how-it-works',
+			'services',
+			'our-services',
+			'contact',
+			'contact-us',
+		);
+
+		$matched_pages = get_posts(
+			array(
+				'post_type'              => 'page',
+				'post_status'            => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+				'post_name__in'          => $all_target_slugs,
+				'posts_per_page'         => 50,
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'suppress_filters'       => true,
+			)
+		);
+
+		foreach ( $matched_pages as $page_post ) {
+			if ( isset( $page_post->post_name ) && '' !== $page_post->post_name ) {
+				$pages_by_slug[ $page_post->post_name ][] = (int) $page_post->ID;
+			}
+		}
+	}
+
+	$location = array();
+
+	if ( $include_front_page ) {
+		$location[] = array(
+			array(
+				'param'    => 'page_type',
+				'operator' => '==',
+				'value'    => 'front_page',
+			),
+		);
+	}
+
+	$matched_ids = array();
+	foreach ( $slugs as $slug ) {
+		if ( ! empty( $pages_by_slug[ $slug ] ) ) {
+			foreach ( $pages_by_slug[ $slug ] as $page_id ) {
+				$matched_ids[ $page_id ] = true;
+			}
+		}
+	}
+
+	foreach ( array_keys( $matched_ids ) as $page_id ) {
+		$location[] = array(
+			array(
+				'param'    => 'page',
+				'operator' => '==',
+				'value'    => (string) $page_id,
+			),
+		);
+	}
+
+	// Keep a valid 3D ACF location structure that matches no page if none exist yet.
+	if ( empty( $location ) ) {
+		$location[] = array(
+			array(
+				'param'    => 'page',
+				'operator' => '==',
+				'value'    => '0',
+			),
+		);
+	}
+
+	return $location;
+}
 
 /**
  * 7. Register SCF (Secure Custom Fields / ACF) Field Group: "Home Page Settings" (homePage)
@@ -1755,15 +1884,7 @@ function ie_register_home_page_scf_fields() {
 					),
 				),
 			),
-			'location'              => array(
-				array(
-					array(
-						'param'    => 'post_type',
-						'operator' => '==',
-						'value'    => 'page',
-					),
-				),
-			),
+			'location'              => ie_get_page_location_rules( array( 'home', 'home-page', 'homepage' ), true ),
 			'menu_order'            => 0,
 			'position'              => 'normal',
 			'style'                 => 'default',
@@ -1905,15 +2026,7 @@ function ie_register_about_page_scf_fields() {
 					),
 				),
 			),
-			'location'              => array(
-				array(
-					array(
-						'param'    => 'post_type',
-						'operator' => '==',
-						'value'    => 'page',
-					),
-				),
-			),
+			'location'              => ie_get_page_location_rules( array( 'about', 'about-us' ) ),
 			'menu_order'            => 1,
 			'position'              => 'normal',
 			'style'                 => 'default',
@@ -1999,15 +2112,7 @@ function ie_register_how_it_works_page_scf_fields() {
 					),
 				),
 			),
-			'location'              => array(
-				array(
-					array(
-						'param'    => 'post_type',
-						'operator' => '==',
-						'value'    => 'page',
-					),
-				),
-			),
+			'location'              => ie_get_page_location_rules( array( 'how-it-works' ) ),
 			'menu_order'            => 2,
 			'position'              => 'normal',
 			'style'                 => 'default',
@@ -2121,15 +2226,7 @@ function ie_register_services_page_scf_fields() {
 					),
 				),
 			),
-			'location'              => array(
-				array(
-					array(
-						'param'    => 'post_type',
-						'operator' => '==',
-						'value'    => 'page',
-					),
-				),
-			),
+			'location'              => ie_get_page_location_rules( array( 'services', 'our-services' ) ),
 			'menu_order'            => 3,
 			'position'              => 'normal',
 			'style'                 => 'default',
@@ -2215,15 +2312,7 @@ function ie_register_contact_page_scf_fields() {
 					),
 				),
 			),
-			'location'              => array(
-				array(
-					array(
-						'param'    => 'post_type',
-						'operator' => '==',
-						'value'    => 'page',
-					),
-				),
-			),
+			'location'              => ie_get_page_location_rules( array( 'contact', 'contact-us' ) ),
 			'menu_order'            => 4,
 			'position'              => 'normal',
 			'style'                 => 'default',

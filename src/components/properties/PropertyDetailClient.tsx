@@ -216,6 +216,7 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
   const [showToast, setShowToast] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmittedSuccess, setIsSubmittedSuccess] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [honeypot, setHoneypot] = useState('')
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [constSlideIdx, setConstSlideIdx] = useState(0)
@@ -298,9 +299,10 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmitting(true)
+    setSubmitError(null)
     try {
       const token = await executeRecaptchaToken('property_inquiry')
-      await fetch('/api/inquiries', {
+      const res = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -314,11 +316,11 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
           recaptchaToken: token,
         }),
       })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error((data as { error?: string }).error || 'Failed to submit enquiry. Please try again.')
+      }
       setIsSubmittedSuccess(true)
-    } catch (err) {
-      console.warn('Property inquiry submission fallback:', err)
-    } finally {
-      setIsSubmitting(false)
       setShowToast(true)
       setHoneypot('')
       setFormData({
@@ -331,6 +333,12 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
       setTimeout(() => {
         setShowToast(false)
       }, 3500)
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Unable to submit enquiry right now. Please try again.'
+      )
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -343,7 +351,7 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
         {/* Background Image */}
         <div className="pd2-hero-bg">
           <Image
-            src={property.heroImage}
+            src={property.heroImage || '/assets/wordpress_media/arayvilla-scaled-1.webp'}
             alt={property.title}
             fill
             priority
@@ -1012,12 +1020,25 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
                 A clear, milestone-linked payment schedule that aligns with the project&apos;s delivery timeline — no
                 hidden costs, no surprises.
               </p>
-              <a href="#enquire" className="pd2-payment-cta">
-                Download Brochure
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
-                  <path d="M8.59 16.34l4.58-4.59-4.58-4.59L10 5.75l6 6-6 6z" />
-                </svg>
-              </a>
+              {property.brochureUrl && property.brochureUrl.trim() ? (
+                <a
+                  href={property.brochureUrl}
+                  download={`${property.slug}-brochure.pdf`}
+                  className="pd2-payment-cta"
+                >
+                  Download Brochure
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                    <path d="M8.59 16.34l4.58-4.59-4.58-4.59L10 5.75l6 6-6 6z" />
+                  </svg>
+                </a>
+              ) : (
+                <a href="#enquire" className="pd2-payment-cta">
+                  Request Payment Schedule
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                    <path d="M8.59 16.34l4.58-4.59-4.58-4.59L10 5.75l6 6-6 6z" />
+                  </svg>
+                </a>
+              )}
             </div>
 
             <div className="pd2-payment-table-scroll">
@@ -1377,6 +1398,22 @@ export function PropertyDetailClient({ property, categorySlug = 'roi-properties'
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                   />
                 </div>
+                {submitError && (
+                  <p
+                    role="alert"
+                    style={{
+                      color: '#b91c1c',
+                      backgroundColor: '#fef2f2',
+                      border: '1px solid #fecaca',
+                      borderRadius: '6px',
+                      padding: '0.7rem 0.9rem',
+                      fontSize: '0.85rem',
+                      marginBottom: '0.75rem',
+                    }}
+                  >
+                    {submitError}
+                  </p>
+                )}
                 <button type="submit" disabled={isSubmitting} className="pd2-submit" style={{ opacity: isSubmitting ? 0.7 : 1 }}>
                   <span>{isSubmitting ? 'SUBMITTING...' : 'SUBMIT ENQUIRY'}</span>
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">

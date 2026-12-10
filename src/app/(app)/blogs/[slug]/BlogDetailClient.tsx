@@ -9,28 +9,11 @@ import { PreFooterCta } from '@/components/home/PreFooterCta'
 import { CalculatorModal } from '@/components/modals/CalculatorModal'
 import { WPBlogPostNode, formatPostDate, calculateReadTime } from '@/lib/wordpress'
 import { AuthorBioCard } from '@/components/blog/AuthorBioCard'
+import { sanitizeAndFormatHtml } from '@/lib/utils'
 
 interface BlogDetailClientProps {
   blog: WPBlogPostNode
   recentPosts: WPBlogPostNode[]
-}
-
-// WordPress HTML sanitizer and table wrapper for responsive presentation
-function processArticleHtml(html?: string): string {
-  if (!html) return ''
-  let sanitized = html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/on\w+="[^"]*"/gi, '')
-    .replace(/on\w+='[^']*'/gi, '')
-    .replace(/javascript:/gi, '')
-
-  // Wrap any tables that are not already inside an overflow container
-  sanitized = sanitized.replace(
-    /(<table\b[^>]*>[\s\S]*?<\/table>)/gi,
-    '<div class="article-table-wrapper">$1</div>'
-  )
-
-  return sanitized
 }
 
 export function BlogDetailClient({ blog, recentPosts }: BlogDetailClientProps) {
@@ -55,7 +38,9 @@ export function BlogDetailClient({ blog, recentPosts }: BlogDetailClientProps) {
     blog.categories?.nodes?.[0]?.name?.toUpperCase() || 'FRACTIONAL GUIDE'
   const formattedDate = formatPostDate(blog.date)
   const readTime = calculateReadTime(blog.content || blog.excerpt)
-  const processedContent = processArticleHtml(blog.content || blog.excerpt)
+  const authorName =
+    blog.author?.node?.name?.toUpperCase() || 'INCOME ESTATE RESEARCH DESK'
+  const processedContent = sanitizeAndFormatHtml(blog.content || blog.excerpt)
 
   return (
     <div className="main-wrapper">
@@ -80,7 +65,7 @@ export function BlogDetailClient({ blog, recentPosts }: BlogDetailClientProps) {
           <span className="article-category">{categoryName}</span>
           <h1 className="article-title">{blog.title}</h1>
           <div className="article-meta">
-            BY INCOME ESTATE RESEARCH DESK &bull; {formattedDate.toUpperCase()} &bull; {readTime.toUpperCase()}
+            BY {authorName} &bull; {formattedDate.toUpperCase()} &bull; {readTime.toUpperCase()}
           </div>
         </div>
       </section>
